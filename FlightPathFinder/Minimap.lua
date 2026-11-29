@@ -18,18 +18,36 @@ function F:RefreshMinimap()
   self.minimapChecks.pathing:SetChecked(self.db.pathing==true)
  end
 end
+-- Keep the entire launcher outside the map, including on enlarged minimaps.
+local function minimapRimOffset(angle)
+ local function number(v)return not(issecretvalue and issecretvalue(v))and type(v)=='number'and v==v and v~=math.huge and v~=-math.huge end
+ local function size(method)
+  if type(method)=='function'then local ok,value=pcall(method,Minimap);if ok and number(value)and value>0 and value<=10000 then return value end end
+  return 140
+ end
+ if not number(angle)then angle=0 end
+ local radians=math.rad(angle%360);local x,y=math.cos(radians),math.sin(radians)
+ -- 28px includes half the largest launcher diagonal plus clear space.
+ local rx,ry=size(Minimap.GetWidth)/2+28,size(Minimap.GetHeight)/2+28
+ if type(GetMinimapShape)=='function'then
+  local ok,shape=pcall(GetMinimapShape)
+  if ok and not(issecretvalue and issecretvalue(shape))and shape=='SQUARE'then local factor=1/math.max(math.abs(x),math.abs(y));x,y=x*factor,y*factor end
+ end
+ return x*rx,y*ry
+end
+
 function F:PlaceMinimap()
  if not self.minimap then return end
- local angle=math.rad(self.db.minimapAngle or 225)
- self.minimap:ClearAllPoints();self.minimap:SetPoint('CENTER',Minimap,'CENTER',math.cos(angle)*82,math.sin(angle)*82)
+ local angle=self.db.minimapAngle or 225
+ local x,y=minimapRimOffset(angle);self.minimap:ClearAllPoints();self.minimap:SetPoint('CENTER',Minimap,'CENTER',x,y)
 end
 function F:EnsureMinimap()
  if not self.db or not Minimap or self.minimap then return end
  local b=CreateFrame('Button','FlightPathFinderMinimap',Minimap);self.minimap=b;b.dragged=false
  b:SetSize(30,30);b:SetFrameStrata('MEDIUM');b:RegisterForClicks('LeftButtonUp','RightButtonUp');b:RegisterForDrag('LeftButton')
  local icon=b:CreateTexture(nil,'ARTWORK');icon:SetAllPoints();icon:SetTexture('Interface\\AddOns\\FlightPathFinder\\FlightPathIcon')
- local border=b:CreateTexture(nil,'OVERLAY');border:SetTexture('Interface\\Minimap\\MiniMap-TrackingBorder');border:SetSize(52,52);border:SetPoint('TOPLEFT',0,0)
- b:SetHighlightTexture('Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight');self:PlaceMinimap()
+ b:SetHighlightTexture('Interface\\AddOns\\FlightPathFinder\\FlightPathIcon','ADD');self:PlaceMinimap()
+ if Minimap.HookScript then Minimap:HookScript('OnSizeChanged',function()F:PlaceMinimap()end)end
  local menu=CreateFrame('Frame','FlightPathFinderMinimapMenu',UIParent,'BackdropTemplate');self.minimapMenu=menu
  menu:SetSize(265,90);menu:SetPoint('TOPRIGHT',b,'BOTTOMLEFT',0,-4);menu:SetFrameStrata('DIALOG');menu:SetClampedToScreen(true);menu:EnableMouse(true)
  menu:SetBackdrop({bgFile='Interface\\Buttons\\WHITE8X8',edgeFile='Interface\\Tooltips\\UI-Tooltip-Border',edgeSize=12});menu:SetBackdropColor(.035,.045,.065,1);menu:SetBackdropBorderColor(.2,.55,.8,1)
